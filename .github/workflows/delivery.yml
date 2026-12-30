@@ -26,7 +26,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             mode=$(jq -er '.mode' lessons/request.json)
           fi
-          case "$mode" in check|qiita|youtube) echo "mode=$mode" >> "$GITHUB_OUTPUT";; *) exit 1;; esac
+          case "$mode" in check|qiita|qiita-edit|youtube) echo "mode=$mode" >> "$GITHUB_OUTPUT";; *) exit 1;; esac
       - name: Verify access and collect public Qiita counters
         if: steps.plan.outputs.mode == 'check'
         env:
@@ -49,7 +49,8 @@ jobs:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
         run: python3 -I lessons/deliver.py youtube
       - name: Deliver only to the matching author
-        if: steps.plan.outputs.mode == 'qiita'
+        if: steps.plan.outputs.mode == 'qiita' || steps.plan.outputs.mode == 'qiita-edit'
         env:
+          DELIVERY_MODE: ${{ steps.plan.outputs.mode }}
           ASO_VENTURES_QIITA_API_KEY: ${{ secrets.ASO_VENTURES_QIITA_API_KEY }}
-        run: python3 -I lessons/deliver.py qiita
+        run: python3 -I lessons/deliver.py "$DELIVERY_MODE"
