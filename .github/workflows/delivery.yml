@@ -1,0 +1,51 @@
+name: Deliver approved lessons
+on:
+  push:
+    branches: [main]
+    paths: ['lessons/request.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lesson-delivery
+  cancel-in-progress: false
+jobs:
+  deliver:
+    if: github.ref == 'refs/heads/main' && github.repository == 'asogpts-source/japanese-workflow-examples'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: plan
+        name: Only a new main-branch request may publish
+        run: |
+          mode=check
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            mode=$(jq -er '.mode' lessons/request.json)
+          fi
+          case "$mode" in check|qiita|youtube) echo "mode=$mode" >> "$GITHUB_OUTPUT";; *) exit 1;; esac
+      - name: Verify access and collect public Qiita counters
+        if: steps.plan.outputs.mode == 'check'
+        env:
+          QIITA_TOKEN: ${{ secrets.QIITA_TOKEN }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: python3 -I lessons/deliver.py check
+      - name: Render verified movie
+        if: steps.plan.outputs.mode == 'youtube'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk ffmpeg python3-pil
+          /usr/bin/python3 lessons/render.py
+      - name: Deliver only to the matching channel
+        if: steps.plan.outputs.mode == 'youtube'
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: python3 -I lessons/deliver.py youtube
+      - name: Deliver only to the matching author
+        if: steps.plan.outputs.mode == 'qiita'
+        env:
+          QIITA_TOKEN: ${{ secrets.QIITA_TOKEN }}
+        run: python3 -I lessons/deliver.py qiita
