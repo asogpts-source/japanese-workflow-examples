@@ -81,11 +81,13 @@ def youtube(token, article=None):
 
 def main():
     mode=sys.argv[1]
-    key='QIITA_TOKEN' if mode=='qiita' else 'BUFFER_API_KEY'
+    key='ASO_VENTURES_QIITA_API_KEY' if mode=='qiita' else 'BUFFER_API_KEY'
     token=os.getenv(key)
-    if mode=='check':
+    if mode in ('check','check-qiita','check-buffer'):
         missing=[]
-        for name,fn in [('QIITA_TOKEN',qiita),('BUFFER_API_KEY',youtube)]:
+        for name,fn in [('ASO_VENTURES_QIITA_API_KEY',qiita),('BUFFER_API_KEY',youtube)]:
+            if mode!='check' and mode!=('check-qiita' if fn is qiita else 'check-buffer'):
+                continue
             if not os.getenv(name):
                 print(name,'not configured')
                 missing.append(name)
@@ -119,4 +121,7 @@ def main():
     (youtube if mode=='youtube' else qiita)(token,article)
 
 if __name__=='__main__':
-    main()
+    try:
+        main()
+    except Exception as error:
+        raise SystemExit('Delivery failed: '+type(error).__name__+'; verify before retrying') from None
