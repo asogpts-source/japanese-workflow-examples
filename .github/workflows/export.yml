@@ -1,8 +1,6 @@
-name: Prepare a reviewed public MP4
+name: Render a reviewed MP4 for manual upload
 on:
-  push:
-    branches: [main]
-    paths: ['lessons/export.json']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -13,8 +11,6 @@ jobs:
     if: github.repository == 'asogpts-source/japanese-workflow-examples' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 8
-    outputs:
-      lesson: ${{ steps.review.outputs.lesson }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -27,10 +23,7 @@ jobs:
           test "$(jq -er '.confirm' lessons/export.json)" = 'export-public-lesson'
           test "$(git rev-parse HEAD:lessons/current.json)" = "$(jq -er '.blob' lessons/export.json)"
           test "$(git rev-parse HEAD:lessons/render.py)" = '486bd173f95196db8402bbdb5f44a6e183196883'
-          age=$(( $(date +%s) - $(date -d "$(jq -er '.issuedAt' lessons/export.json)" +%s) ))
-          test "$age" -ge -120 && test "$age" -lt 1800 || exit 1
-          test ! -e "lessons/videos/$lesson.mp4"
-          echo "lesson=$lesson" >> "$GITHUB_OUTPUT"
+          test "$GITHUB_REF" = refs/heads/main
       - name: Render video and verify decoding
         run: |
           sudo apt-get update -qq
@@ -43,31 +36,3 @@ jobs:
           path: lesson.mp4
           retention-days: 1
           if-no-files-found: error
-  export:
-    needs: render
-    runs-on: ubuntu-24.04
-    timeout-minutes: 4
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - name: Copy only the verified MP4 to its permanent public path
-        env:
-          GH_TOKEN: ${{ github.token }}
-          LESSON: ${{ needs.render.outputs.lesson }}
-        run: |
-          set -eu
-          [[ "$LESSON" =~ ^[a-z0-9-]{5,65}$ ]]
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name verified-video --dir stage
-          test -f stage/lesson.mp4 && test ! -L stage/lesson.mp4 || exit 1
-          test "$(stat -c %s stage/lesson.mp4)" -lt 8000000
-          test "$(dd if=stage/lesson.mp4 bs=1 skip=4 count=4 status=none)" = ftyp
-          dest="lessons/videos/$LESSON.mp4"
-          base64 -w0 stage/lesson.mp4 | jq -Rs '{message:"Publish verified tutorial MP4",branch:"main",content:.}' > payload.json
-          revision=$(gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$dest" --input payload.json --jq .commit.sha)
-          url="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$revision/$dest"
-          echo "$url"
-          curl -fsSL --retry 4 --retry-all-errors "$url" -o check.mp4
-          cmp stage/lesson.mp4 check.mp4
-          echo "Public video verified"
