@@ -1,0 +1,10 @@
+{
+  "id": "split-receipts-01",
+  "title": "Pythonで発注と入荷を照合する前に、辞書で消える「1行目」を検出する",
+  "tags": [
+    "Python",
+    "初心者",
+    "データ処理"
+  ],
+  "body": "10個の発注に対して、午前に6個、午後に4個届いた。入荷データを `dict(rows)` で商品コード別にまとめると、なぜか「6個不足」と判定されます。\n\n原因は辞書を作る時点にあります。同じキーが続くと、最後の値が残ります。さらに、発注側のキーだけを走査すると、発注に存在しない入荷も見落とします。\n\n## 小さなデータで再現する\n\nここでは1件の発注を対象に、同じ商品コードの行はすべて別々の入荷として扱います。数量は検証済みの非負整数です。Python 3 の標準ライブラリだけで動きます。\n\n```python\nfrom collections import Counter\n\norders = {\"A\": 10, \"B\": 4}\nrows = [(\"A\", 6), (\"A\", 4), (\"C\", 2)]\n\nprint(dict(rows))\n\nreceived = Counter()\nfor code, qty in rows:\n    received[code] += qty\n\ndef compare(orders, received):\n    for code in sorted(orders.keys() | received.keys()):\n        if code not in orders:\n            yield code, \"発注なし\", received[code]\n        elif code not in received:\n            yield code, \"入荷記録なし\", orders[code]\n        else:\n            yield code, \"入荷数－発注数\", received[code] - orders[code]\n\nprint(list(compare(orders, received)))\nassert received[\"A\"] == 10\nassert sum(received.values()) == sum(q for _, q in rows)\nassert list(compare({\"B\": 4}, {\"B\": 0})) == [(\"B\", \"入荷数－発注数\", -4)]\n```\n\n実行結果\n\n```text\n{'A': 4, 'C': 2}\n[('A', '入荷数－発注数', 0), ('B', '入荷記録なし', 4), ('C', '発注なし', 2)]\n```\n\n## 辞書を作る前に決めること\n\n- A は6個と4個を加算して10個。発注との差は0です。`Counter(rows)` と書くとタプルの出現回数を数えるので、数量を明示的に足します。\n- B は入荷の行自体がありません。0個と入力された場合とは分けて扱います。最後の `assert` はその境界を検証します。\n- C は入荷側にしかありません。両側のキーの和集合を取ると、この行も検査できます。\n\n結果の3列目は、一致するキーでは符号付きの差、片側にしかないキーではその側に記録された数量です。後続処理では必ず2列目の区分も使います。\n\n## この方法が使えないケース\n\n同じ伝票を二度読み込んだ場合も加算されます。合計を照合するテストだけでは、入力自体の重複を検知できません。伝票番号と明細番号など、実際に一意になる識別子で取り込みの重複を確認してから集計してください。\n\n実務で複数の発注を扱うときは、発注番号と商品コードを組にするなど、どの単位で数量を比べるかも先に決めます。\n\n架空データを使い、生成AIを活用して作成しました。掲載コードは実行して出力を確認しています。"
+}
