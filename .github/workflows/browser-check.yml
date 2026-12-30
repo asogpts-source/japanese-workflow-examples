@@ -1,0 +1,24 @@
+name: Verify browser controls without credentials
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['examples/browser_check.py']
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Install Playwright
+        run: python3 -m pip install playwright==1.58.0
+      - name: Exercise offline file input and read public entry screens only
+        run: |
+          ffmpeg -version >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg)
+          ffmpeg -loglevel error -f lavfi -i color=blue:s=270x480:d=1 -an -c:v libx264 fixture.mp4
+          python3 examples/browser_check.py --channel chrome --media fixture.mp4
