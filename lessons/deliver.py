@@ -10,14 +10,14 @@ def require(condition, message):
     if not condition:
         raise SystemExit(message)
 
-def request(host, path, token, data=None, headers=None):
+def request(host, path, token, data=None, headers=None, method=None):
     conn = http.client.HTTPSConnection(host, timeout=60)
     h = {'Authorization':'Bearer '+token,'User-Agent':'WorkflowLessons/1.0'}
     if isinstance(data, dict):
         data = json.dumps(data).encode()
         h['Content-Type'] = 'application/json'
     try:
-        conn.request('POST' if data is not None else 'GET',path,data,{**h, **(headers or {})})
+        conn.request(method or ('POST' if data is not None else 'GET'),path,data,{**h, **(headers or {})})
         r = conn.getresponse()
         require(r.status in (200,201),f'{host} HTTP {r.status}; inspect dashboard before any retry')
         return json.loads(r.read())
@@ -49,6 +49,30 @@ def qiita(token, article=None):
     require(result['user']['id']==AUTHOR and not result['private'],'Check published item')
     print('Published',result['url'])
 
+def edit_qiita(token,article,order):
+    key=order['item']
+    require(re.fullmatch('[0-9a-f]{20}',key),'Bad item id')
+    base='/api/v2/'
+    path=base+'items/'+key
+    require(request('qiita.com',base+'authenticated_user',token)['id']==AUTHOR,'Wrong Qiita account')
+    prior=request('qiita.com',path,token)
+    def valid(item):
+        return (item['id']==key and item['user']['id']==AUTHOR and not item['private']
+                and not item.get('organization_url_name') and item['title']==article['title'])
+    require(valid(prior),'Target mismatch')
+    norm=lambda s:s.replace('\r\n','\n').strip()
+    require(norm(prior['body'])==norm(article['body']),'Body changed; review before editing')
+    addition=order['append'].strip()
+    require(20<=len(addition)<=1200 and addition not in prior['body'],'Invalid addition')
+    body=prior['body'].rstrip()+'\n\n'+addition
+    result=request('qiita.com',path,token,{'title':prior['title'],'body':body,
+        'tags':[{'name':t['name'],'versions':t.get('versions',[])} for t in prior['tags']]},method='PATCH')
+    require(valid(result) and norm(result['body'])==norm(body),'Review update')
+    print('Updated https://qiita.com/'+AUTHOR+'/items/'+key)
+    read=request('qiita.com',path,token)
+    require(valid(read) and norm(read['body'])==norm(body),'Check readback before further changes')
+    print('Readback OK',read.get('page_views_count'))
+
 def youtube(token, article=None):
     def gql(query, variables=None):
         reply=request('api.buffer.com','/',token,{'query':query,'variables':variables or {}})
@@ -75,13 +99,17 @@ def youtube(token, article=None):
           'aiAssisted':True,'needsApproval':False,'assets':[{'video':{'id':asset['id']}}],
           'metadata':{'youtube':{'title':article['title'],'categoryId':'27','type':'short',
               'privacy':'public','isAiGenerated':True,'madeForKids':False}}}
-    result=gql('mutation($input: CreatePostInput!){createPost(input:$input){__typename ... on PostActionSuccess{post{id status}}}}',{'input':data})['createPost']
-    require(result.get('__typename')=='PostActionSuccess','Check Buffer; do not automatically resend')
+    result=gql('mutation($input: CreatePostInput!){createPost(input:$input){__typename ... on PostActionSuccess{post{id status}} ... on InvalidInputError{message} ... on UnauthorizedError{message} ... on RestProxyError{message} ... on LimitReachedError{message} ... on UnexpectedError{message} ... on NotFoundError{message}}}',{'input':data})['createPost']
+    if result.get('__typename')!='PostActionSuccess':
+        msg=str(result.get('message','')).replace(token,'[redacted]')
+        msg=re.sub(r'https?://\S+|[\w./+=-]{18,}|\S+@\S+','[redacted]',msg)
+        print('Provider rejection',result.get('__typename'),re.sub(r'[^a-zA-Z0-9 ,.?_-]',' ',msg)[:220])
+        raise SystemExit('Check Buffer; do not automatically resend')
     print('Buffer accepted; verify Sent and Studio',result['post']['id'],result['post']['status'])
 
 def main():
     mode=sys.argv[1]
-    key='ASO_VENTURES_QIITA_API_KEY' if mode=='qiita' else 'BUFFER_API_KEY'
+    key='ASO_VENTURES_QIITA_API_KEY' if mode in ('qiita','qiita-edit') else 'BUFFER_API_KEY'
     token=os.getenv(key)
     if mode in ('check','check-qiita','check-buffer'):
         missing=[]
@@ -100,7 +128,7 @@ def main():
         if missing:
             print('::warning::Some connections are pending. No posts sent.')
         return
-    require(mode in ('youtube','qiita') and token,'No publishing key')
+    require(mode in ('youtube','qiita','qiita-edit') and token,'No publishing key')
     require(os.environ.get('GITHUB_RUN_ATTEMPT')=='1','Reruns cannot publish')
     order=json.loads((HERE/'request.json').read_text())
     require(order['mode']==mode and order['confirm']=='publish-public-example','Not approved')
@@ -118,7 +146,10 @@ def main():
             require(past.get('mode')!=mode or (past.get('id')!=order['id'] and past.get('blob')!=blob),'Duplicate request')
     article=json.loads(raw)
     require(article['id']==order['id'] and re.fullmatch('[a-z0-9-]{5,70}',article['id']),'Invalid lesson id')
-    (youtube if mode=='youtube' else qiita)(token,article)
+    if mode=='qiita-edit':
+        edit_qiita(token,article,order)
+    else:
+        (youtube if mode=='youtube' else qiita)(token,article)
 
 if __name__=='__main__':
     try:
