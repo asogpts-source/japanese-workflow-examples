@@ -44,6 +44,6 @@ CSV [('B', 20, 18)]
 
 ## 関連する日本語の教材
 
-帳票検証室が公開する無料例です。以下の案内ページには、運営者が販売する関連商品の紹介もあります。このリポジトリの実行に購入は必要ありません。
+しごと道具研究所が公開する無料例です。以下の案内ページには、運営者が販売する関連商品の紹介もあります。このリポジトリの実行に購入は必要ありません。
 
 [請求書OCRの計算例](https://chohyo-lab-ocr.fabulousbard5.chatgpt.site/amount-check) ・ [UIの判断例](https://chohyo-lab-ocr.fabulousbard5.chatgpt.site/tools/ui-check) ・ [購買文書の例題](https://chohyo-lab-ocr.fabulousbard5.chatgpt.site/tools/evidence) ・ [発注と請求の照合例](https://chohyo-lab-ocr.fabulousbard5.chatgpt.site/tools/order-match)
