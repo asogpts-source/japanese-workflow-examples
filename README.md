@@ -46,4 +46,4 @@ CSV [('B', 20, 18)]
 
 しごと道具研究所が公開する無料例です。以下の案内ページには、運営者が販売する関連商品の紹介もあります。このリポジトリの実行に購入は必要ありません。
 
-[請求書OCRの計算例](https://chohyo-lab-ocr.fabulousbard5.chatgpt.site/amount-check) ・ [UIの判断例](https://chohyo-lab-ocr.fabulousbard5.chatgpt.site/tools/ui-check) ・ [購買文書の例題](https://chohyo-lab-ocr.fabulousbard5.chatgpt.site/tools/evidence) ・ [発注と請求の照合例](https://chohyo-lab-ocr.fabulousbard5.chatgpt.site/tools/order-match)
+[請求書OCRの無料見本](https://chohyo-lab-ocr.fabulousbard5.chatgpt.site/?utm_source=github&utm_medium=referral&utm_campaign=examples#sample) ・ [UIの判断例](https://chohyo-lab-ocr.fabulousbard5.chatgpt.site/tools/ui-check?utm_source=github&utm_medium=referral&utm_campaign=examples) ・ [購買文書の例題](https://chohyo-lab-ocr.fabulousbard5.chatgpt.site/tools/evidence?utm_source=github&utm_medium=referral&utm_campaign=examples) ・ [発注と請求の照合例](https://chohyo-lab-ocr.fabulousbard5.chatgpt.site/tools/order-match?utm_source=github&utm_medium=referral&utm_campaign=examples)
