@@ -26,28 +26,12 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             mode=$(jq -er '.mode' lessons/request.json)
           fi
-          case "$mode" in check|qiita|qiita-edit|youtube) echo "mode=$mode" >> "$GITHUB_OUTPUT";; *) exit 1;; esac
+          case "$mode" in check|qiita|qiita-edit) echo "mode=$mode" >> "$GITHUB_OUTPUT";; *) exit 1;; esac
       - name: Verify access and collect public Qiita counters
         if: steps.plan.outputs.mode == 'check'
         env:
           ASO_VENTURES_QIITA_API_KEY: ${{ secrets.ASO_VENTURES_QIITA_API_KEY }}
         run: python3 -I lessons/deliver.py check-qiita
-      - name: Check Buffer channel
-        if: steps.plan.outputs.mode == 'check'
-        env:
-          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-        run: python3 -I lessons/deliver.py check-buffer
-      - name: Render verified movie
-        if: steps.plan.outputs.mode == 'youtube'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk ffmpeg python3-pil
-          /usr/bin/python3 lessons/render.py
-      - name: Deliver only to the matching channel
-        if: steps.plan.outputs.mode == 'youtube'
-        env:
-          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-        run: python3 -I lessons/deliver.py youtube
       - name: Deliver only to the matching author
         if: steps.plan.outputs.mode == 'qiita' || steps.plan.outputs.mode == 'qiita-edit'
         env:
